@@ -1,0 +1,41 @@
+name: Firebase CI
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'feature/**'
+    paths:
+      - 'firebase/**'
+      - '.github/workflows/firebase_ci.yml'
+  pull_request:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'firebase/**'
+
+jobs:
+  firebase-checks:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Verify Firebase Functions configuration
+        run: |
+          if [ -f "firebase/functions/package.json" ]; then
+            cd firebase/functions
+            npm ci
+            npm run lint --if-present
+            npm test --if-present
+          else
+            echo "Firebase Functions not initialized yet; skipping Node checks."
+          fi
