@@ -2,6 +2,16 @@
 
 All notable changes to CampusFlow are documented in this file.
 
+## [Day 3] - 2026-12-09
+
+### Added
+- `UserRole` enum (`lib/models/user_role.dart`) with strict `selfRegistrableRoles` (`student`, `staff` only) and `tryParse` helper.
+- `FormValidators` (`lib/core/utils/form_validators.dart`) for email, password, confirm password, name, phone, and required fields.
+- `AuthSessionNotifier` / `authSessionProvider` (`lib/providers/auth_provider.dart`) for Day 3 auth UI state and role-elevation guard.
+- Authentication screens (`LoginScreen`, `RegisterScreen`, `ForgotPasswordScreen`, `AuthScreenShell`, and `RoleDestinationScreen`) under `lib/features/authentication/presentation/`.
+- Role-aware routing (`AppRouter.routeForRole`, `/login`, `/register`, `/forgot-password`, `/design-system`, and role portal routes).
+- Unit and widget tests for validators, role restrictions, and authentication flows in `test/auth_test.dart`.
+
 ## [Day 2] - 2026-12-08
 
 ### Added

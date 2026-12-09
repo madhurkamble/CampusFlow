@@ -1,6 +1,8 @@
 import 'package:campus_flow/app.dart';
 import 'package:campus_flow/core/constants/app_constants.dart';
+import 'package:campus_flow/core/constants/app_routes.dart';
 import 'package:campus_flow/core/widgets/widgets.dart';
+import 'package:campus_flow/features/home/presentation/day2_shell_screen.dart';
 import 'package:campus_flow/providers/theme_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,10 +10,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('Day 2 Architecture & Design System', () {
-    testWidgets('CampusFlowApp renders architecture overview and tabs', (
+    testWidgets('Day2ShellScreen renders architecture overview and tabs', (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(const ProviderScope(child: CampusFlowApp()));
+      Navigator.of(
+        tester.element(find.byType(Navigator)),
+      ).pushNamed(AppRoutes.designSystem);
+      await tester.pumpAndSettle();
 
       expect(find.text(AppConstants.appName), findsOneWidget);
       expect(find.text('CampusFlow Operations Platform'), findsOneWidget);
@@ -33,7 +39,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(CampusFlowApp)),
+        tester.element(find.byType(Day2ShellScreen)),
       );
       expect(container.read(themeModeProvider), ThemeMode.dark);
     });
@@ -47,7 +53,9 @@ void main() {
 
       // Compact (<600px) uses NavigationBar
       tester.view.physicalSize = const Size(420, 800);
-      await tester.pumpWidget(const ProviderScope(child: CampusFlowApp()));
+      await tester.pumpWidget(
+        const ProviderScope(child: MaterialApp(home: Day2ShellScreen())),
+      );
       await tester.pumpAndSettle();
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.byType(NavigationRail), findsNothing);
