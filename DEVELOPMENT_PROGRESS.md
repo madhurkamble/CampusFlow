@@ -91,7 +91,7 @@
 - **Completed Tasks:**
   - Connected Firebase project `campusflow-app-b2099` using FlutterFire CLI (`lib/firebase_options.dart`, Android + Web apps registered).
   - Added `firebase_core` (`5.1.0`), `firebase_auth` (`7.0.1`), and `cloud_firestore` (`7.1.0`) to `pubspec.yaml`.
-  - Updated `android/app/build.gradle.kts` to apply `com.google.gms.google-services` conditionally when local `google-services.json` is present so CI builds remain green while local builds use Firebase Android config.
+  - Updated `android/app/build.gradle.kts` (`kotlin { compilerOptions { ... } }`, `minSdk = maxOf(flutter.minSdkVersion, 23)`, conditional `com.google.gms.google-services`) and `android/gradle.properties` (`kotlin.incremental=false` for cross-drive Windows builds).
   - Created `UserProfile` model (`lib/models/user_profile.dart`) matching the `users` Firestore collection schema with strict `UserRole` parsing.
   - Implemented `AuthRepository` and `FirebaseAuthRepository` (`lib/services/auth_service.dart`) for email/password sign-in, Student/Staff-only registration, Firestore profile persistence, password reset emails, sign-out, inactive-account checks, and Firebase Auth error mapping.
   - Wired `Firebase.initializeApp` in `lib/main.dart`, connected `authSessionProvider` (`lib/providers/auth_provider.dart`), and updated `LoginScreen`, `RegisterScreen`, `ForgotPasswordScreen`, and `RoleDestinationScreen` to use real Firebase Auth + Firestore-verified roles (removing the Day 3 preview dropdown).
@@ -109,6 +109,7 @@
   - `dart format --output=none --set-exit-if-changed .` → Passed (`29` files, `0` changed)
   - `flutter analyze` → Passed (`No issues found!`)
   - `flutter test` → Passed (`16/16` unit and widget tests passed across `test/auth_test.dart` and `test/widget_test.dart` using `FakeAuthRepository`)
+  - `flutter build apk --debug` → Passed (`build\app\outputs\flutter-apk\app-debug.apk`)
   - `firebase deploy --only firestore:rules --project campusflow-app-b2099` → Compiled and deployed successfully
 - **Remaining Tasks / Known Issues:**
   - Ensure **Email/Password** sign-in provider is enabled in Firebase Console (`campusflow-app-b2099` → Authentication → Sign-in method) before testing live registration/login on an emulator.
