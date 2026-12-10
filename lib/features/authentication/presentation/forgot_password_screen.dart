@@ -2,21 +2,23 @@ import 'package:campus_flow/core/constants/app_constants.dart';
 import 'package:campus_flow/core/utils/form_validators.dart';
 import 'package:campus_flow/core/widgets/widgets.dart';
 import 'package:campus_flow/features/authentication/presentation/widgets/auth_screen_shell.dart';
+import 'package:campus_flow/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Password recovery request screen with email validation and feedback state.
-class ForgotPasswordScreen extends StatefulWidget {
+/// Firebase password reset screen with email validation and error handling.
+class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
 
   @override
-  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
+  ConsumerState<ForgotPasswordScreen> createState() =>
+      _ForgotPasswordScreenState();
 }
 
-class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
+class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
 
-  bool _isSubmitting = false;
   String? _submittedEmail;
 
   @override
@@ -28,18 +30,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Future<void> _handleResetRequest() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    setState(() => _isSubmitting = true);
-    await Future<void>.delayed(const Duration(milliseconds: 250));
-    if (!mounted) return;
+    final targetEmail = _emailController.text.trim();
+    final sent = await ref
+        .read(authSessionProvider.notifier)
+        .sendPasswordReset(targetEmail);
 
-    setState(() {
-      _isSubmitting = false;
-      _submittedEmail = _emailController.text.trim();
-    });
+    if (!mounted || !sent) return;
+    setState(() => _submittedEmail = targetEmail);
   }
 
   @override
   Widget build(BuildContext context) {
+    final authState = ref.watch(authSessionProvider);
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -47,13 +49,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       appBarTitle: 'Reset Password',
       title: 'Forgot your password?',
       subtitle:
-          'Enter your registered campus email to request password reset instructions.',
+          'Enter your registered campus email to receive a password reset link.',
       footer: Center(
         child: AppButton(
           label: 'Back to Sign In',
           variant: AppButtonVariant.text,
           icon: Icons.arrow_back_rounded,
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: authState.isLoading
+              ? null
+              : () {
+                  ref.read(authSessionProvider.notifier).clearError();
+                  Navigator.of(context).pop();
+                },
         ),
       ),
       child: Form(
@@ -61,17 +68,24 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_submittedEmail != null) ...[
+            if (authState.errorMessage != null) ...[
               AppInfoBanner(
-                title: 'Reset Request Prepared',
+                title: 'Reset Failed',
+                message: authState.errorMessage!,
+                type: AppBannerType.error,
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ] else if (_submittedEmail != null) ...[
+              AppInfoBanner(
+                title: 'Reset Email Sent',
                 message:
-                    'Reset request validated for $_submittedEmail. Live email delivery will be connected via Firebase Auth on Day 4.',
+                    'If an account exists for $_submittedEmail, a password reset link has been sent to your inbox.',
                 type: AppBannerType.success,
               ),
               const SizedBox(height: AppSpacing.md),
             ],
             Text(
-              'We will send a password reset link once Firebase Authentication is connected.',
+              'Enter the email address associated with your CampusFlow account.',
               style: textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -84,6 +98,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               prefixIcon: Icons.email_outlined,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.done,
+              enabled: !authState.isLoading,
               validator: FormValidators.email,
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -91,7 +106,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               label: 'Send Reset Instructions',
               icon: Icons.mark_email_read_outlined,
               fullWidth: true,
-              isLoading: _isSubmitting,
+              isLoading: authState.isLoading,
               onPressed: _handleResetRequest,
             ),
           ],

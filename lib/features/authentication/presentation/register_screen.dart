@@ -26,7 +26,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _confirmPasswordController = TextEditingController();
 
   UserRole _selectedRole = UserRole.student;
-  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -42,27 +41,27 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Future<void> _handleRegister() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    setState(() => _isSubmitting = true);
-    await Future<void>.delayed(const Duration(milliseconds: 250));
-    if (!mounted) return;
-
-    ref
+    final profile = await ref
         .read(authSessionProvider.notifier)
-        .registerPreview(
+        .register(
           name: _nameController.text,
           email: _emailController.text,
+          password: _passwordController.text,
           role: _selectedRole,
+          phone: _phoneController.text,
+          departmentId: _departmentController.text,
         );
 
-    setState(() => _isSubmitting = false);
+    if (!mounted || profile == null) return;
     Navigator.of(context).pushNamedAndRemoveUntil(
-      AppRouter.routeForRole(_selectedRole),
+      AppRouter.routeForRole(profile.role),
       (_) => false,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final authState = ref.watch(authSessionProvider);
     final textTheme = Theme.of(context).textTheme;
 
     return AuthScreenShell(
@@ -78,7 +77,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           AppButton(
             label: 'Back to Sign In',
             variant: AppButtonVariant.text,
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: authState.isLoading
+                ? null
+                : () {
+                    ref.read(authSessionProvider.notifier).clearError();
+                    Navigator.of(context).pop();
+                  },
           ),
         ],
       ),
@@ -87,6 +91,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (authState.errorMessage != null) ...[
+              AppInfoBanner(
+                title: 'Registration Failed',
+                message: authState.errorMessage!,
+                type: AppBannerType.error,
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
             Text('Account Type', style: textTheme.labelLarge),
             const SizedBox(height: AppSpacing.xs),
             SegmentedButton<UserRole>(
@@ -99,7 +111,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ),
               ],
               selected: {_selectedRole},
-              onSelectionChanged: _isSubmitting
+              onSelectionChanged: authState.isLoading
                   ? null
                   : (selection) =>
                         setState(() => _selectedRole = selection.first),
@@ -118,6 +130,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               prefixIcon: Icons.person_outline_rounded,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.name],
+              enabled: !authState.isLoading,
               validator: FormValidators.fullName,
             ),
             const SizedBox(height: AppSpacing.md),
@@ -129,6 +142,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.email],
+              enabled: !authState.isLoading,
               validator: FormValidators.email,
             ),
             const SizedBox(height: AppSpacing.md),
@@ -140,6 +154,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               keyboardType: TextInputType.phone,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.telephoneNumber],
+              enabled: !authState.isLoading,
               validator: (value) => FormValidators.phone(value),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -149,6 +164,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               hintText: 'e.g. Computer Engineering',
               prefixIcon: Icons.business_outlined,
               textInputAction: TextInputAction.next,
+              enabled: !authState.isLoading,
               validator: (value) => FormValidators.requiredField(
                 value,
                 fieldName: 'Department or program',
@@ -163,6 +179,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               obscureText: true,
               enablePasswordToggle: true,
               textInputAction: TextInputAction.next,
+              enabled: !authState.isLoading,
               validator: FormValidators.password,
             ),
             const SizedBox(height: AppSpacing.md),
@@ -174,6 +191,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               obscureText: true,
               enablePasswordToggle: true,
               textInputAction: TextInputAction.done,
+              enabled: !authState.isLoading,
               validator: (value) => FormValidators.confirmPassword(
                 value,
                 _passwordController.text,
@@ -184,7 +202,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               label: 'Create ${_selectedRole.label} Account',
               icon: Icons.person_add_alt_1_rounded,
               fullWidth: true,
-              isLoading: _isSubmitting,
+              isLoading: authState.isLoading,
               onPressed: _handleRegister,
             ),
           ],

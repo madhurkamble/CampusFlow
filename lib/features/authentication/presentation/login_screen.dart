@@ -4,12 +4,11 @@ import 'package:campus_flow/core/router/app_router.dart';
 import 'package:campus_flow/core/utils/form_validators.dart';
 import 'package:campus_flow/core/widgets/widgets.dart';
 import 'package:campus_flow/features/authentication/presentation/widgets/auth_screen_shell.dart';
-import 'package:campus_flow/models/user_role.dart';
 import 'package:campus_flow/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Authentication login screen with form validation and role-aware navigation.
+/// Firebase-backed login screen with Firestore-authoritative role routing.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -22,8 +21,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  UserRole _previewRole = UserRole.student;
-  bool _isSubmitting = false;
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(_restoreExistingSession);
+  }
 
   @override
   void dispose() {
@@ -32,28 +34,44 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
+  Future<void> _restoreExistingSession() async {
+    final profile = await ref
+        .read(authSessionProvider.notifier)
+        .restoreSession();
+    if (!mounted || profile == null) return;
+    Navigator.of(context).pushNamedAndRemoveUntil(
+      AppRouter.routeForRole(profile.role),
+      (_) => false,
+    );
+  }
+
   Future<void> _handleSignIn() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    setState(() => _isSubmitting = true);
-    await Future<void>.delayed(const Duration(milliseconds: 250));
-    if (!mounted) return;
-
-    ref
+    final profile = await ref
         .read(authSessionProvider.notifier)
-        .signInPreview(email: _emailController.text, role: _previewRole);
+        .signIn(
+          email: _emailController.text,
+          password: _passwordController.text,
+        );
 
-    setState(() => _isSubmitting = false);
+    if (!mounted || profile == null) return;
     Navigator.of(context).pushNamedAndRemoveUntil(
-      AppRouter.routeForRole(_previewRole),
+      AppRouter.routeForRole(profile.role),
       (_) => false,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final authState = ref.watch(authSessionProvider);
     final textTheme = Theme.of(context).textTheme;
-    final colorScheme = Theme.of(context).colorScheme;
+
+    if (authState.isRestoring) {
+      return const Scaffold(
+        body: AppLoader(message: 'Checking existing session...'),
+      );
+    }
 
     return AuthScreenShell(
       title: 'Sign in to CampusFlow',
@@ -67,14 +85,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           AppButton(
             label: 'Create Account',
             variant: AppButtonVariant.text,
-            onPressed: () =>
-                Navigator.of(context).pushNamed(AppRoutes.register),
+            onPressed: authState.isLoading
+                ? null
+                : () {
+                    ref.read(authSessionProvider.notifier).clearError();
+                    Navigator.of(context).pushNamed(AppRoutes.register);
+                  },
           ),
           AppButton(
             label: 'Design System',
             variant: AppButtonVariant.text,
-            onPressed: () =>
-                Navigator.of(context).pushNamed(AppRoutes.designSystem),
+            onPressed: authState.isLoading
+                ? null
+                : () => Navigator.of(context).pushNamed(AppRoutes.designSystem),
           ),
         ],
       ),
@@ -83,6 +106,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (authState.errorMessage != null) ...[
+              AppInfoBanner(
+                title: 'Sign-In Failed',
+                message: authState.errorMessage!,
+                type: AppBannerType.error,
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
             AppTextField(
               controller: _emailController,
               label: 'Campus Email',
@@ -91,6 +122,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.email],
+              enabled: !authState.isLoading,
               validator: FormValidators.email,
             ),
             const SizedBox(height: AppSpacing.md),
@@ -103,6 +135,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               enablePasswordToggle: true,
               textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.password],
+              enabled: !authState.isLoading,
               validator: FormValidators.password,
             ),
             Align(
@@ -110,42 +143,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: AppButton(
                 label: 'Forgot Password?',
                 variant: AppButtonVariant.text,
-                onPressed: () =>
-                    Navigator.of(context).pushNamed(AppRoutes.forgotPassword),
+                onPressed: authState.isLoading
+                    ? null
+                    : () {
+                        ref.read(authSessionProvider.notifier).clearError();
+                        Navigator.of(
+                          context,
+                        ).pushNamed(AppRoutes.forgotPassword);
+                      },
               ),
             ),
-            const SizedBox(height: AppSpacing.xs),
-            DropdownButtonFormField<UserRole>(
-              initialValue: _previewRole,
-              decoration: const InputDecoration(
-                labelText: 'Role Routing Preview (Day 3 UI)',
-                prefixIcon: Icon(Icons.route_outlined),
-              ),
-              items: [
-                for (final role in UserRole.values)
-                  DropdownMenuItem(value: role, child: Text(role.label)),
-              ],
-              onChanged: _isSubmitting
-                  ? null
-                  : (role) {
-                      if (role != null) {
-                        setState(() => _previewRole = role);
-                      }
-                    },
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Day 3 UI preview: simulates role routing after validation. Day 4 loads roles securely from Firebase.',
-              style: textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.md),
             AppButton(
               label: 'Sign In',
               icon: Icons.login_rounded,
               fullWidth: true,
-              isLoading: _isSubmitting,
+              isLoading: authState.isLoading,
               onPressed: _handleSignIn,
             ),
           ],

@@ -3,17 +3,55 @@ import 'package:campus_flow/core/constants/app_constants.dart';
 import 'package:campus_flow/core/constants/app_routes.dart';
 import 'package:campus_flow/core/widgets/widgets.dart';
 import 'package:campus_flow/features/home/presentation/day2_shell_screen.dart';
+import 'package:campus_flow/models/user_profile.dart';
+import 'package:campus_flow/models/user_role.dart';
+import 'package:campus_flow/providers/auth_provider.dart';
 import 'package:campus_flow/providers/theme_provider.dart';
+import 'package:campus_flow/services/auth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+class _NoOpAuthRepository implements AuthRepository {
+  @override
+  Future<UserProfile?> getCurrentUserProfile() async => null;
+
+  @override
+  Future<UserProfile> registerWithEmailAndPassword({
+    required String name,
+    required String email,
+    required String password,
+    required UserRole role,
+    String phone = '',
+    String departmentId = '',
+  }) => throw UnimplementedError();
+
+  @override
+  Future<void> sendPasswordResetEmail(String email) async {}
+
+  @override
+  Future<UserProfile> signInWithEmailAndPassword({
+    required String email,
+    required String password,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<void> signOut() async {}
+}
 
 void main() {
   group('Day 2 Architecture & Design System', () {
     testWidgets('Day2ShellScreen renders architecture overview and tabs', (
       WidgetTester tester,
     ) async {
-      await tester.pumpWidget(const ProviderScope(child: CampusFlowApp()));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(_NoOpAuthRepository()),
+          ],
+          child: const CampusFlowApp(),
+        ),
+      );
       Navigator.of(
         tester.element(find.byType(Navigator)),
       ).pushNamed(AppRoutes.designSystem);

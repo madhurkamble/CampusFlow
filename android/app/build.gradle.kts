@@ -5,6 +5,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Apply Google Services plugin only when local google-services.json exists so
+// CI builds without gitignored Firebase config files continue to succeed.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.campusflow.campus_flow"
     compileSdk = flutter.compileSdkVersion

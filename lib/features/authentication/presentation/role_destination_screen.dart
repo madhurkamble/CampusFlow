@@ -7,7 +7,7 @@ import 'package:campus_flow/providers/theme_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Role-aware destination screen confirming role routing and access guard
+/// Role-aware destination screen confirming Firebase auth & Firestore role guard
 /// before full role dashboards are implemented on Day 5.
 class RoleDestinationScreen extends ConsumerWidget {
   const RoleDestinationScreen({super.key, required this.expectedRole});
@@ -17,9 +17,12 @@ class RoleDestinationScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(authSessionProvider);
+    final profile = session.profile;
     final brightness = Theme.of(context).brightness;
     final isAuthorized =
-        session.isAuthenticated && session.role == expectedRole;
+        session.isAuthenticated &&
+        profile != null &&
+        profile.role == expectedRole;
 
     return Scaffold(
       appBar: AppBar(
@@ -67,17 +70,23 @@ class RoleDestinationScreen extends ConsumerWidget {
                       children: [
                         AppCard(
                           title: '${expectedRole.label} Workspace',
-                          subtitle: session.email ?? 'Signed in',
+                          subtitle: profile.name.isNotEmpty
+                              ? '${profile.name} (${profile.email})'
+                              : profile.email,
                           trailing: Icon(expectedRole.icon, size: 28),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(expectedRole.description),
+                              if (profile.departmentId.isNotEmpty) ...[
+                                const SizedBox(height: AppSpacing.xs),
+                                Text('Department: ${profile.departmentId}'),
+                              ],
                               const SizedBox(height: AppSpacing.md),
                               const AppInfoBanner(
-                                title: 'Day 3 Role Routing Verified',
+                                title: 'Firebase Auth & Profile Active',
                                 message:
-                                    'Firebase authentication (Day 4) and full role-specific dashboards (Day 5) will replace this preview screen.',
+                                    'Authenticated via Firebase Auth with your role verified from Cloud Firestore. Full role dashboards arrive on Day 5.',
                                 type: AppBannerType.success,
                               ),
                               const SizedBox(height: AppSpacing.md),
@@ -89,6 +98,7 @@ class RoleDestinationScreen extends ConsumerWidget {
                                     label: 'Sign Out',
                                     icon: Icons.logout_rounded,
                                     variant: AppButtonVariant.outlined,
+                                    isLoading: session.isLoading,
                                     onPressed: () => _signOut(context, ref),
                                   ),
                                   AppButton(
@@ -113,8 +123,9 @@ class RoleDestinationScreen extends ConsumerWidget {
     );
   }
 
-  void _signOut(BuildContext context, WidgetRef ref) {
-    ref.read(authSessionProvider.notifier).signOut();
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    await ref.read(authSessionProvider.notifier).signOut();
+    if (!context.mounted) return;
     Navigator.of(
       context,
     ).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);

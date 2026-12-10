@@ -1,0 +1,26 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "campusflow-app-b2099",
+          "appId": "1:611614428193:android:af4269a9fb9f3dcb8ca760",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "campusflow-app-b2099",
+          "configurations": {
+            "android": "1:611614428193:android:af4269a9fb9f3dcb8ca760",
+            "web": "1:611614428193:web:1ff3efb8bdac7a888ca760"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firebase/firestore.rules",
+    "indexes": "firebase/firestore.indexes.json"
+  }
+}

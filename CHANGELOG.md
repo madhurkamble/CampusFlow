@@ -2,6 +2,19 @@
 
 All notable changes to CampusFlow are documented in this file.
 
+## [Day 4] - 2026-12-10
+
+### Added
+- Connected Firebase project `campusflow-app-b2099` via FlutterFire (`lib/firebase_options.dart`, `firebase.json`) and added `firebase_core`, `firebase_auth`, and `cloud_firestore`.
+- `UserProfile` model (`lib/models/user_profile.dart`) for `users/{uid}` Firestore documents.
+- `AuthRepository` and `FirebaseAuthRepository` (`lib/services/auth_service.dart`) handling Firebase Auth login, Student/Staff-restricted registration, Firestore profile creation, password reset, logout, and error mapping.
+- `firebase/firestore.rules` and `firebase/firestore.indexes.json` deployed to `campusflow-app-b2099`, preventing self-elevation of `role`, `uid`, `email`, or `isActive`.
+- Mocked `FakeAuthRepository` unit and widget tests in `test/auth_test.dart`.
+
+### Changed
+- Initialized Firebase in `lib/main.dart` and connected `authSessionProvider`, `LoginScreen`, `RegisterScreen`, `ForgotPasswordScreen`, and `RoleDestinationScreen` to real Firebase Auth and Firestore-authoritative roles.
+- Configured `android/app/build.gradle.kts` to apply `com.google.gms.google-services` conditionally when `google-services.json` is present.
+
 ## [Day 3] - 2026-12-09
 
 ### Added
